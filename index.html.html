@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#0f172a">
+    <title>Kompozit Kaset ve Derz Şablonu</title>
+
+    <!-- PDF ve PNG dışa aktarım kütüphaneleri (yüklenemezse window.print fallback devreye girer) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+    <style>
+        /* Kendi kendine yeten, yüksek kontrastlı, temiz CSS (Tailwind/CDN bağımlılığı yok) */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* iOS Safari'de klavye açılınca otomatik zoom yapmaması için tüm inputlarda 16px */
+        input, select, textarea, button {
+            font-family: inherit;
+        }
+        input[type="text"],
+        input[type="number"],
+        select {
+            font-size: 16px;
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            background-color: #ffffff;
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        /* Üst Başlık */
+        .app-header {
+            background-color: #0f172a;
+            color: #ffffff;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+            padding: 12px 16px;
+            padding-top: max(12px, env(safe-area-inset-top));
+        }
+        .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .brand-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background-color: #2563eb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .brand h1 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+        .brand p {
+            margin: 0;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* Butonlar */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 14px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.08s ease, background-color 0.15s ease;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+        .btn-primary:hover { background-color: #1d4ed8; }
+        .btn-success {
+            background-color: #059669;
+            color: #ffffff;
+        }
+        .btn-success:hover { background-color: #047857; }
+        .btn-danger {
+            background-color: #dc2626;
+            color: #ffffff;
+        }
+        .btn-danger:hover { background-color: #b91c1c; }
+        .btn-dark {
+            background-color: #334155;
+            color: #ffffff;
+        }
+        .btn-dark:hover { background-color: #475569; }
+        .btn-light {
+            background-color: #ffffff;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+        .btn-light:hover { background-color: #f8fafc; }
+        .btn-soft-blue {
+            background-color: #dbeafe;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+        }
+        .btn-soft-blue:hover { background-color: #bfdbfe; }
+        .btn-soft-red {
+            background-color: #fef2f2;
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+        .btn-soft-red:hover { background-color: #fee2e2; }
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 12px;
+            border-radius: 8px;
+        }
+        .btn-lg {
+            padding: 13px 22px;
+            font-size: 15px;
+        }
+
+        /* Ana Kapsayıcı */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 16px;
+            padding-bottom: max(28px, env(safe-area-inset-bottom));
+        }
+
+        /* Form + Canlı Önizleme Paneli */
+        .panel {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            margin-bottom: 20px;
+        }
+        .panel-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .panel-header h2 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 18px;
+        }
+        @media (min-width: 900px) {
+            .workspace-grid {
+                grid-template-columns: 1.35fr 0.85fr;
+                align-items: start;
+            }
+        }
+
+        /* Form Alanları */
+        .form-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        @media (min-width: 600px) {
+            .grid-2 {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        @media (min-width: 600px) {
+            .grid-3 {
+                grid-template-columns: 1.4fr 0.8fr 1fr;
+            }
+        }
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        @media (min-width: 600px) {
+            .grid-4 {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 5px;
+        }
+        .hint {
+            margin: 4px 0 0 0;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+        .tab-box {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .tab-box-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .tab-box-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .tab-box input[type="number"] {
+            text-align: center;
+            font-weight: 700;
+            padding: 8px 6px;
+        }
+        .form-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-top: 4px;
+        }
+        .form-actions .btn-primary {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        /* Noktalı Teknik Çizim Zemini */
+        .dot-grid {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+            background-size: 16px 16px;
+        }
+
+        /* Canlı Önizleme Kutusu */
+        .preview-box {
+            border: 1.5px solid #cbd5e1;
+            border-radius: 14px;
+            overflow: hidden;
+            background-color: #f8fafc;
+        }
+        .preview-head {
+            background-color: #e2e8f0;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .preview-body {
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 220px;
+        }
+        .preview-body svg,
+        .card-svg-wrap svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            max-width: 100%;
+        }
+
+        /* Liste Özeti */
+        .list-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .list-bar h2 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+        }
+        .summary-pill {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        /* Kart Grid (Mobilde 1, Masaüstünde 2 sütun) */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        @media (min-width: 760px) {
+            .cards-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        .kaset-card {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            display: flex;
+            flex-direction: column;
+        }
+        .card-head {
+            background-color: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .card-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .card-title-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .pos-badge {
+            background-color: #dbeafe;
+            color: #1e40af;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+        .card-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .card-sub {
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+        }
+        .card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .card-svg-wrap {
+            padding: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+        }
+
+        /* Plaka Boyutu, Fire / Metraj Özeti ve Uyarılar (Yalnızca Ekranda) */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 12px;
+        }
+        @media (min-width: 760px) {
+            .summary-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+        .stat-card {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .stat-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+        .stat-value {
+            font-size: 17px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .stat-sub {
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748b;
+        }
+        .plate-alert-banner {
+            padding: 10px 12px;
+            font-size: 12.5px;
+            font-weight: 800;
+            line-height: 1.35;
+            border-top: 1px solid transparent;
+        }
+        .plate-alert-banner.danger {
+            background-color: #fef2f2;
+            color: #b91c1c;
+            border-top-color: #fecaca;
+        }
+        .plate-alert-banner.rotated {
+            background-color: #fffbeb;
+            color: #92400e;
+            border-top-color: #fde68a;
+        }
+        .plate-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 6px;
+        }
+        .plate-badge.danger {
+            background-color: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+        }
+        .plate-badge.rotated {
+            background-color: #fffbeb;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+        .dir-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        /* Gizli PDF Şablonu (A4 Dikey: 794x1123px, 2x3 = 6 Şablon, Sade Beyaz, İnce Ayırıcı Çizgili) */
+        .pdf-sheet {
+            width: 794px;
+            height: 1123px;
+            background-color: #ffffff;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr 1fr;
+            gap: 0;
+            padding: 18px;
+            box-sizing: border-box;
+        }
+        .pdf-cell {
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            background-image: none;
+            border: none;
+            border-radius: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+        /* Dikey ve yatay ince ayırıcı çizgiler (2x3 ızgara içi) */
+        .pdf-cell:nth-child(odd) {
+            border-right: 1px solid #cbd5e1;
+        }
+        .pdf-cell:nth-child(-n+4) {
+            border-bottom: 1px solid #cbd5e1;
+        }
+        .pdf-cell svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        /* PDF Son Sayfa: Renk Bazlı Kesim, Fire ve Plaka Özeti */
+        .pdf-summary-sheet {
+            width: 794px;
+            height: 1123px;
+            background-color: #ffffff;
+            padding: 40px 36px;
+            box-sizing: border-box;
+            color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        .pdf-summary-sheet h2 {
+            margin: 0 0 6px 0;
+            font-size: 20px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .pdf-summary-sheet .pdf-sum-sub {
+            margin: 0 0 22px 0;
+            font-size: 13px;
+            color: #475569;
+        }
+        .pdf-sum-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .pdf-sum-table th,
+        .pdf-sum-table td {
+            border: 1px solid #cbd5e1;
+            padding: 10px 10px;
+            text-align: left;
+        }
+        .pdf-sum-table th {
+            background-color: #f8fafc;
+            font-weight: 800;
+            color: #1e293b;
+            font-size: 12px;
+        }
+        .pdf-sum-table td.num,
+        .pdf-sum-table th.num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .pdf-sum-table tr.total-row td {
+            background-color: #f8fafc;
+            font-weight: 800;
+            border-top: 2px solid #0f172a;
+        }
+
+        /* Doğrudan Yazdırma (Fallback) - Ekran görünümünü ASLA etkilemez */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 6mm;
+            }
+            body {
+                background-color: #ffffff !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .cards-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 4mm !important;
+            }
+            .kaset-card {
+                border: 1px dashed #94a3b8 !important;
+                border-radius: 6px !important;
+                box-shadow: none !important;
+                height: 90mm !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+            .card-head {
+                display: none !important;
+            }
+            .card-svg-wrap {
+                height: 100% !important;
+                padding: 2mm !important;
+            }
+            .card-svg-wrap svg {
+                height: 100% !important;
+                width: 100% !important;
+            }
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Üst Başlık -->
+    <header class="app-header no-print">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg width="20" height="20" fill="none" stroke="#ffffff" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="1"/>
+                        <line x1="7" y1="3" x2="7" y2="21"/>
+                        <line x1="17" y1="3" x2="17" y2="21"/>
+                        <line x1="3" y1="7" x2="21" y2="7"/>
+                        <line x1="3" y1="17" x2="21" y2="17"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1>Kompozit Kaset Şablon</h1>
+                    <p>Derz, büküm ve kesim çizim aracı</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button type="button" id="btn-pdf" class="btn btn-success">
+                    <span id="btn-pdf-label">PDF İndir (2×3)</span>
+                </button>
+                <button type="button" id="btn-clear-all" class="btn btn-danger">
+                    Tümünü Temizle
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Bildirim Kutusu -->
+    <div id="toast" class="toast no-print">
+        <span id="toast-icon">✅</span>
+        <span id="toast-text">İşlem tamamlandı</span>
+    </div>
+
+    <!-- Ana İçerik -->
+    <main class="container">
+
+        <!-- FORM + CANLI ÖNİZLEME PANELİ -->
+        <section class="panel no-print">
+            <div class="panel-header">
+                <h2 id="form-heading">Yeni Kaset Şablonu Ekle</h2>
+                <button type="button" id="btn-load-examples" class="btn btn-soft-blue btn-sm">
+                    Örnekleri Yükle
+                </button>
+            </div>
+
+            <div class="workspace-grid">
+                <!-- Sol: Giriş Formu (form submit engelli, tüm butonlar type="button") -->
+                <div class="form-stack">
+                    <input type="hidden" id="edit-id" value="">
+
+                    <div class="grid-3">
+                        <div>
+                            <label for="input-label">Renk / Etiket</label>
+                            <input type="text" id="input-label" value="kırmızı" placeholder="kırmızı, antrasit">
+                        </div>
+                        <div>
+                            <label for="input-qty">Adet</label>
+                            <input type="number" id="input-qty" value="1" min="1" inputmode="numeric">
+                        </div>
+                        <div>
+                            <label for="input-pos">Poz No</label>
+                            <input type="text" id="input-pos" value="" placeholder="P-1, K-04">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="input-direction">Kesim Yönü (Plaka Yerleşimi)</label>
+                        <select id="input-direction">
+                            <option value="karisik">Karışık (Dönebilir)</option>
+                            <option value="dikey">Sabit Yön (Dikey / Düz)</option>
+                            <option value="yatay">Yatay (90° Çevrilmiş)</option>
+                        </select>
+                        <p class="hint">Plaka sığma kontrolü seçilen kesim yönüne göre yapılır.</p>
+                    </div>
+
+                    <div class="grid-2">
+                        <div>
+                            <label for="input-widths">Yatay Dilimler (cm)</label>
+                            <input type="text" id="input-widths" value="85" placeholder="Örn: 37.5, 90 veya 25,25">
+                            <p class="hint">Virgül (,) her zaman derz ayırır. Ondalık için nokta (.) kullanın.</p>
+                        </div>
+                        <div>
+                            <label for="input-heights">Dikey Dilimler (cm)</label>
+                            <input type="text" id="input-heights" value="100, 66.5" placeholder="Örn: 25,25 veya 100, 90, 115, 10">
+                            <p class="hint">Örn: <b>25,25</b> → 25 cm | derz | 25 cm</p>
+                        </div>
+                    </div>
+
+                    <!-- 4 Kenar Kulak / Büküm Payı -->
+                    <div class="tab-box">
+                        <div class="tab-box-head">
+                            <span class="tab-box-title">4 Kenar Kulak / Büküm Payı (cm)</span>
+                            <button type="button" id="btn-sync-tabs" class="btn btn-soft-blue btn-sm">
+                                Tümünü Eşitle
+                            </button>
+                        </div>
+                        <div class="grid-4">
+                            <div>
+                                <label for="input-top-tab">Üst</label>
+                                <input type="number" id="input-top-tab" value="2" min="0" step="0.1" inputmode="decimal">
+                            </div>
+                            <div>
+                                <label for="input-bottom-tab">Alt</label>
+                                <input type="number" id="input-bottom-tab" value="2" min="0" step="0.1" inputmode="decimal">
+                            </div>
+                            <div>
+                                <label for="input-left-tab">Sol</label>
+                                <input type="number" id="input-left-tab" value="2" min="0" step="0.1" inputmode="decimal">
+                            </div>
+                            <div>
+                                <label for="input-right-tab">Sağ</label>
+                                <input type="number" id="input-right-tab" value="2" min="0" step="0.1" inputmode="decimal">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" id="btn-submit" class="btn btn-primary btn-lg">
+                            Listeye Ekle
+                        </button>
+                        <button type="button" id="btn-cancel-edit" class="btn btn-light btn-lg hidden">
+                            İptal
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sağ: Canlı SVG Önizleme -->
+                <div class="preview-box">
+                    <div class="preview-head">
+                        <span>Canlı Önizleme • <span id="preview-dir-label" style="color:#1d4ed8;">↕↔ Karışık</span></span>
+                        <span id="preview-dims">89 × 170.5 cm</span>
+                    </div>
+                    <div id="live-preview" class="preview-body dot-grid"></div>
+                    <div id="preview-plate-alert" class="plate-alert-banner hidden no-print"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PLAKA BOYUTU VE FİRE / METRAJ ÖZETİ (YALNIZCA EKRANDA, PDF'TE GİZLİ) -->
+        <section class="panel no-print" id="summary-panel">
+            <div class="panel-header">
+                <h2>Plaka Boyutu ve Fire / Metraj Özeti</h2>
+                <span class="hint" style="margin:0;">Yalnızca ekranda görünür, PDF çıktısına eklenmez</span>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <label for="input-plate-w">Plaka Yatay / En (cm)</label>
+                    <input type="number" id="input-plate-w" value="125" min="1" step="0.5" inputmode="decimal">
+                </div>
+                <div>
+                    <label for="input-plate-h">Plaka Dikey / Boy (cm)</label>
+                    <input type="number" id="input-plate-h" value="320" min="1" step="0.5" inputmode="decimal">
+                </div>
+            </div>
+
+            <div class="summary-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Toplam Parça</span>
+                    <span class="stat-value" id="stat-pcs">0 adet</span>
+                    <span class="stat-sub" id="stat-types">0 şablon</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Net Kaset Alanı</span>
+                    <span class="stat-value" id="stat-net">0.00 m²</span>
+                    <span class="stat-sub">Büküm hariç</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Brüt Kesim Alanı</span>
+                    <span class="stat-value" id="stat-gross">0.00 m²</span>
+                    <span class="stat-sub">4 kenar kulak dahil</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Büküm / Fire Farkı</span>
+                    <span class="stat-value" id="stat-waste">0.00 m²</span>
+                    <span class="stat-sub" id="stat-waste-pct">%0.0</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Tahmini Plaka</span>
+                    <span class="stat-value" id="stat-plates">0 plaka</span>
+                    <span class="stat-sub" id="stat-plate-area">Plaka: 4.00 m²</span>
+                </div>
+            </div>
+
+            <div id="summary-overflow-bar" class="summary-overflow-bar hidden"></div>
+        </section>
+
+        <!-- LİSTE ÖZETİ -->
+        <div class="list-bar no-print">
+            <h2>Kayıtlı Şablonlar</h2>
+            <div class="summary-pill">
+                <span id="summary-count">0</span> şablon • <span id="summary-pcs">0</span> adet
+            </div>
+        </div>
+
+        <!-- ŞABLON KARTLARI -->
+        <section id="cards-grid" class="cards-grid"></section>
+
+        <!-- Boş Durum -->
+        <div id="empty-state" class="empty-state hidden no-print">
+            <h3>Henüz kayıtlı kaset şablonu yok</h3>
+            <p>Yukarıdaki formdan yeni bir şablon ekleyebilir veya örnekleri yükleyebilirsiniz.</p>
+            <button type="button" id="btn-empty-load" class="btn btn-primary">
+                Örnek Şablonları Yükle
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            'use strict';
+
+            var STORAGE_KEY = 'kompozit_kaset_safari_v2';
+            var PLATE_KEY = 'kompozit_plaka_boyutu_v1';
+            var items = [];
+            var toastTimer = null;
+
+            // DOM Referansları
+            var editIdInput = document.getElementById('edit-id');
+            var formHeading = document.getElementById('form-heading');
+            var labelInput = document.getElementById('input-label');
+            var qtyInput = document.getElementById('input-qty');
+            var posInput = document.getElementById('input-pos');
+            var directionInput = document.getElementById('input-direction');
+            var widthsInput = document.getElementById('input-widths');
+            var heightsInput = document.getElementById('input-heights');
+            var topTabInput = document.getElementById('input-top-tab');
+            var bottomTabInput = document.getElementById('input-bottom-tab');
+            var leftTabInput = document.getElementById('input-left-tab');
+            var rightTabInput = document.getElementById('input-right-tab');
+
+            var btnSyncTabs = document.getElementById('btn-sync-tabs');
+            var btnSubmit = document.getElementById('btn-submit');
+            var btnCancelEdit = document.getElementById('btn-cancel-edit');
+            var btnLoadExamples = document.getElementById('btn-load-examples');
+            var btnEmptyLoad = document.getElementById('btn-empty-load');
+            var btnClearAll = document.getElementById('btn-clear-all');
+            var btnPdf = document.getElementById('btn-pdf');
+            var btnPdfLabel = document.getElementById('btn-pdf-label');
+
+            var livePreview = document.getElementById('live-preview');
+            var previewDims = document.getElementById('preview-dims');
+            var previewDirLabel = document.getElementById('preview-dir-label');
+            var previewPlateAlert = document.getElementById('preview-plate-alert');
+            var plateWInput = document.getElementById('input-plate-w');
+            var plateHInput = document.getElementById('input-plate-h');
+            var statPcs = document.getElementById('stat-pcs');
+            var statTypes = document.getElementById('stat-types');
+            var statNet = document.getElementById('stat-net');
+            var statGross = document.getElementById('stat-gross');
+            var statWaste = document.getElementById('stat-waste');
+            var statWastePct = document.getElementById('stat-waste-pct');
+            var statPlates = document.getElementById('stat-plates');
+            var statPlateArea = document.getElementById('stat-plate-area');
+            var summaryOverflowBar = document.getElementById('summary-overflow-bar');
+            var cardsGrid = document.getElementById('cards-grid');
+            var emptyState = document.getElementById('empty-state');
+            var summaryCount = document.getElementById('summary-count');
+            var summaryPcs = document.getElementById('summary-pcs');
+
+            var toast = document.getElementById('toast');
+            var toastIcon = document.getElementById('toast-icon');
+            var toastText = document.getElementById('toast-text');
+
+            // Yardımcılar
+            function generateId() {
+                return 'k-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+            }
+
+            function showToast(message, icon) {
+                toastText.textContent = message;
+                toastIcon.textContent = icon || '✅';
+                toast.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () {
+                    toast.classList.remove('show');
+                }, 2600);
+            }
+
+            function escapeHtml(value) {
+                return String(value === undefined || value === null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function fmtNum(num) {
+                var rounded = Math.round(num * 100) / 100;
+                return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+            }
+
+            function parseNonNeg(val, fallback) {
+                var clean = String(val === undefined || val === null ? '' : val).trim().replace(',', '.');
+                if (clean === '') return fallback;
+                var n = parseFloat(clean);
+                return (isNaN(n) || n < 0) ? fallback : n;
+            }
+
+            // Virgül (,), noktalı virgül (;), tire (-) ve boşluk her zaman DERZ/DİLİM ayırıcıdır.
+            // Ondalık sayılar için nokta (.) kullanılır (örn. 66.5, 100).
+            function parseMeasures(raw) {
+                if (!raw || typeof raw !== 'string') return [];
+                var parts = raw.trim().split(/[,;\-\s]+/);
+                var out = [];
+                for (var i = 0; i < parts.length; i++) {
+                    var n = parseFloat(parts[i]);
+                    if (!isNaN(n) && n > 0) {
+                        out.push(n);
+                    }
+                }
+                return out;
+            }
+
+            // Güvenli localStorage (iOS Safari gizli sekme / sandbox iframe korumalı)
+            function saveItems() {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+                } catch (e) {
+                    // Sessizce yoksay - uygulamayı asla durdurma
+                }
+            }
+
+            function loadItems() {
+                try {
+                    var raw = window.localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return false;
+                    var parsed = JSON.parse(raw);
+                    if (!Array.isArray(parsed) || parsed.length === 0) return false;
+                    items = parsed;
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            // Plaka boyutu okuma / kaydetme (varsayılan 125 x 320 cm)
+            function getPlateSize() {
+                var w = parseFloat(String(plateWInput.value || '').trim().replace(',', '.'));
+                var h = parseFloat(String(plateHInput.value || '').trim().replace(',', '.'));
+                return {
+                    w: (!isNaN(w) && w > 0) ? w : 125,
+                    h: (!isNaN(h) && h > 0) ? h : 320
+                };
+            }
+
+            function savePlateSize() {
+                try {
+                    window.localStorage.setItem(PLATE_KEY, JSON.stringify(getPlateSize()));
+                } catch (e) {
+                    // Sessizce yoksay
+                }
+            }
+
+            function loadPlateSize() {
+                try {
+                    var raw = window.localStorage.getItem(PLATE_KEY);
+                    if (!raw) return;
+                    var parsed = JSON.parse(raw);
+                    if (parsed && parsed.w > 0) plateWInput.value = String(parsed.w);
+                    if (parsed && parsed.h > 0) plateHInput.value = String(parsed.h);
+                } catch (e) {
+                    // Sessizce yoksay
+                }
+            }
+
+            // Brüt kesim ölçüsünün plakaya sığıp sığmadığını seçilen kesim yönüne göre kontrol et
+            function getDirectionMeta(dir) {
+                if (dir === 'dikey') {
+                    return { key: 'dikey', shortLabel: '↕ Dikey', fullLabel: 'Sabit Yön (Dikey / Düz)' };
+                }
+                if (dir === 'yatay') {
+                    return { key: 'yatay', shortLabel: '↔ Yatay 90°', fullLabel: 'Yatay (90° Çevrilmiş)' };
+                }
+                return { key: 'karisik', shortLabel: '↕↔ Karışık', fullLabel: 'Karışık (Dönebilir)' };
+            }
+
+            function checkPlateFit(cutW, cutH, plate, direction) {
+                var dir = direction || 'karisik';
+                var fitsNormal = (cutW <= plate.w && cutH <= plate.h);
+                var fitsRotated = (cutH <= plate.w && cutW <= plate.h);
+                var dimsText = 'Kesim ' + fmtNum(cutW) + '×' + fmtNum(cutH) + ' cm, Plaka ' + fmtNum(plate.w) + '×' + fmtNum(plate.h) + ' cm';
+
+                if (dir === 'dikey') {
+                    if (fitsNormal) {
+                        return { status: 'ok', message: '' };
+                    }
+                    return {
+                        status: 'overflow',
+                        badge: 'PLAKA AŞIMI (Yön Kısıtı)!',
+                        message: 'PLAKA AŞIMI (Yön Kısıtı)! ' + dimsText + ' (sabit dikey yönde sığmıyor)'
+                    };
+                }
+
+                if (dir === 'yatay') {
+                    if (fitsRotated) {
+                        return { status: 'ok', message: '' };
+                    }
+                    return {
+                        status: 'overflow',
+                        badge: 'PLAKA AŞIMI (Yatay Yön)!',
+                        message: 'PLAKA AŞIMI (Yatay Yön)! ' + dimsText + ' (90° çevrilmiş yönde sığmıyor)'
+                    };
+                }
+
+                // karisik (default)
+                if (fitsNormal) {
+                    return { status: 'ok', message: '' };
+                }
+                if (fitsRotated) {
+                    return {
+                        status: 'rotated',
+                        badge: '90° çevirerek sığar',
+                        message: '90° çevirerek sığar (' + dimsText + ')'
+                    };
+                }
+                return {
+                    status: 'overflow',
+                    badge: 'PLAKA AŞIMI!',
+                    message: 'PLAKA AŞIMI! ' + dimsText + ' sınırını aşıyor'
+                };
+            }
+
+            // Formdan geçerli veri nesnesi oku
+            function readFormData(strict) {
+                var widths = parseMeasures(widthsInput.value);
+                var heights = parseMeasures(heightsInput.value);
+
+                if (strict && (widths.length === 0 || heights.length === 0)) {
+                    return null;
+                }
+
+                return {
+                    id: editIdInput.value.trim() || generateId(),
+                    label: labelInput.value.trim() || 'kırmızı',
+                    qty: Math.max(1, parseInt(qtyInput.value, 10) || 1),
+                    pos: posInput.value.trim(),
+                    direction: directionInput.value || 'karisik',
+                    widths: widths.length > 0 ? widths : [100],
+                    heights: heights.length > 0 ? heights : [100],
+                    topTab: parseNonNeg(topTabInput.value, 0),
+                    bottomTab: parseNonNeg(bottomTabInput.value, 0),
+                    leftTab: parseNonNeg(leftTabInput.value, 0),
+                    rightTab: parseNonNeg(rightTabInput.value, 0)
+                };
+            }
+
+            // Örnek 2 Şablon
+            function loadExamples(notify) {
+                items = [
+                    {
+                        id: generateId(),
+                        pos: 'P-1',
+                        label: 'kırmızı',
+                        qty: 1,
+                        direction: 'karisik',
+                        widths: [85],
+                        heights: [100, 66.5],
+                        topTab: 2,
+                        bottomTab: 2,
+                        leftTab: 2,
+                        rightTab: 2
+                    },
+                    {
+                        id: generateId(),
+                        pos: 'P-2',
+                        label: 'kırmızı',
+                        qty: 2,
+                        direction: 'dikey',
+                        widths: [99],
+                        heights: [100, 90, 115, 10],
+                        topTab: 2,
+                        bottomTab: 2,
+                        leftTab: 2,
+                        rightTab: 2
+                    }
+                ];
+                saveItems();
+                render();
+                if (notify) {
+                    showToast('2 örnek şablon yüklendi');
+                }
+            }
+
+            // Kaset Teknik Çizim SVG Üretici
+            function buildKasetSVG(item) {
+                var topTab = parseNonNeg(item.topTab, 0);
+                var bottomTab = parseNonNeg(item.bottomTab, 0);
+                var leftTab = parseNonNeg(item.leftTab, 0);
+                var rightTab = parseNonNeg(item.rightTab, 0);
+
+                var sumW = item.widths.reduce(function (a, b) { return a + b; }, 0);
+                var sumH = item.heights.reduce(function (a, b) { return a + b; }, 0);
+                var totalW = leftTab + sumW + rightTab;
+                var totalH = topTab + sumH + bottomTab;
+
+                var svgW = 400;
+                var padLeft = 30;
+                var padRight = 68;
+                var padTop = 36;
+                var padBottom = 46;
+
+                var maxDrawW = svgW - padLeft - padRight;
+                var maxDrawH = 260;
+
+                var scale = Math.min(maxDrawW / Math.max(totalW, 1), maxDrawH / Math.max(totalH, 1));
+                var drawW = Math.max(115, totalW * scale);
+                var drawH = Math.max(115, totalH * scale);
+                var svgH = Math.ceil(drawH + padTop + padBottom);
+
+                var ox = padLeft + (maxDrawW - drawW) / 2;
+                var oy = padTop;
+
+                var topPx = topTab > 0 ? Math.min(24, Math.max(14, topTab * scale)) : 0;
+                var bottomPx = bottomTab > 0 ? Math.min(24, Math.max(14, bottomTab * scale)) : 0;
+                var leftPx = leftTab > 0 ? Math.min(24, Math.max(14, leftTab * scale)) : 0;
+                var rightPx = rightTab > 0 ? Math.min(24, Math.max(14, rightTab * scale)) : 0;
+
+                var innerX = ox + leftPx;
+                var innerY = oy + topPx;
+                var innerW = Math.max(40, drawW - leftPx - rightPx);
+                var innerH = Math.max(40, drawH - topPx - bottomPx);
+
+                var ext = 10;
+                var out = [];
+
+                out.push('<svg width="' + svgW + '" height="' + svgH + '" viewBox="0 0 ' + svgW + ' ' + svgH + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">');
+
+                // Dış kesim çerçevesi
+                out.push('<rect x="' + ox + '" y="' + oy + '" width="' + drawW + '" height="' + drawH + '" fill="#ffffff" stroke="#0f172a" stroke-width="2.4" />');
+
+                // Dikey derz / freze çizgileri
+                var curX = innerX;
+                var vLines = [];
+                if (leftTab > 0) vLines.push(innerX);
+                for (var wi = 0; wi < item.widths.length; wi++) {
+                    curX += (item.widths[wi] / sumW) * innerW;
+                    if (wi < item.widths.length - 1 || rightTab > 0) {
+                        vLines.push(curX);
+                    }
+                }
+                for (var vi = 0; vi < vLines.length; vi++) {
+                    var lx = vLines[vi];
+                    out.push('<line x1="' + lx + '" y1="' + (oy - ext) + '" x2="' + lx + '" y2="' + (oy + drawH + ext) + '" stroke="#0f172a" stroke-width="1.8" />');
+                }
+
+                // Yatay derz / freze çizgileri
+                var curY = innerY;
+                var hLines = [];
+                if (topTab > 0) hLines.push(innerY);
+                for (var hi = 0; hi < item.heights.length; hi++) {
+                    curY += (item.heights[hi] / sumH) * innerH;
+                    if (hi < item.heights.length - 1 || bottomTab > 0) {
+                        hLines.push(curY);
+                    }
+                }
+                for (var hli = 0; hli < hLines.length; hli++) {
+                    var ly = hLines[hli];
+                    out.push('<line x1="' + (ox - ext) + '" y1="' + ly + '" x2="' + (ox + drawW + ext) + '" y2="' + ly + '" stroke="#0f172a" stroke-width="1.8" />');
+                }
+
+                // Büküm / Kulak ölçü rakamları (kırmızı ve net)
+                var tabStyle = 'font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="#dc2626"';
+                if (topTab > 0) {
+                    out.push('<text x="' + (ox + drawW / 2) + '" y="' + (oy - 14) + '" text-anchor="middle" ' + tabStyle + '>' + fmtNum(topTab) + '</text>');
+                    out.push('<text x="' + (ox + drawW + ext + 8) + '" y="' + (oy + topPx / 2 + 5) + '" text-anchor="start" ' + tabStyle + '>' + fmtNum(topTab) + '</text>');
+                }
+                if (bottomTab > 0) {
+                    out.push('<text x="' + (ox + drawW + ext + 8) + '" y="' + (oy + drawH - bottomPx / 2 + 5) + '" text-anchor="start" ' + tabStyle + '>' + fmtNum(bottomTab) + '</text>');
+                }
+                if (leftTab > 0) {
+                    out.push('<text x="' + (ox + leftPx / 2) + '" y="' + (oy + drawH + 24) + '" text-anchor="middle" ' + tabStyle + '>' + fmtNum(leftTab) + '</text>');
+                }
+                if (rightTab > 0) {
+                    out.push('<text x="' + (ox + drawW - rightPx / 2) + '" y="' + (oy + drawH + 24) + '" text-anchor="middle" ' + tabStyle + '>' + fmtNum(rightTab) + '</text>');
+                }
+
+                // Dilim ölçüleri (Enler alt kenarda, Boylar sağ kenarda)
+                var dimStyle = 'font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="800" fill="#0f172a"';
+                var lxPos = innerX;
+                for (var wdi = 0; wdi < item.widths.length; wdi++) {
+                    var segW = (item.widths[wdi] / sumW) * innerW;
+                    out.push('<text x="' + (lxPos + segW / 2) + '" y="' + (oy + drawH + 29) + '" text-anchor="middle" ' + dimStyle + '>' + fmtNum(item.widths[wdi]) + '</text>');
+                    lxPos += segW;
+                }
+
+                var lyPos = innerY;
+                for (var hdi = 0; hdi < item.heights.length; hdi++) {
+                    var segH = (item.heights[hdi] / sumH) * innerH;
+                    out.push('<text x="' + (ox + drawW + ext + 8) + '" y="' + (lyPos + segH / 2 + 5) + '" text-anchor="start" ' + dimStyle + '>' + fmtNum(item.heights[hdi]) + '</text>');
+                    lyPos += segH;
+                }
+
+                // Merkez Etiket (beyaz koruma kutusu ile çizgiler üstünde net okunur)
+                var line1 = escapeHtml(item.qty + ' adet ' + item.label);
+                var line2 = item.pos ? escapeHtml('Poz: ' + item.pos) : '';
+                var cx = innerX + innerW / 2;
+                var cy = innerY + innerH / 2;
+                var boxH = line2 ? 46 : 30;
+                var longest = Math.max(line1.length, line2.length);
+                var boxW = Math.min(Math.max(innerW - 8, 100), Math.max(114, longest * 8.5 + 24));
+
+                out.push('<rect x="' + (cx - boxW / 2) + '" y="' + (cy - boxH / 2) + '" width="' + boxW + '" height="' + boxH + '" rx="6" fill="#ffffff" fill-opacity="0.96" stroke="#cbd5e1" stroke-width="1.2" />');
+                if (line2) {
+                    out.push('<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">' + line1 + '</text>');
+                    out.push('<text x="' + cx + '" y="' + (cy + 15) + '" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#1d4ed8">' + line2 + '</text>');
+                } else {
+                    out.push('<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#0f172a">' + line1 + '</text>');
+                }
+
+                out.push('</svg>');
+                return { svg: out.join(''), totalW: totalW, totalH: totalH };
+            }
+
+            // Canlı Önizlemeyi Güncelle
+            function updatePreview() {
+                var data = readFormData(false);
+                var res = buildKasetSVG(data);
+                livePreview.innerHTML = res.svg;
+                previewDims.textContent = fmtNum(res.totalW) + ' × ' + fmtNum(res.totalH) + ' cm';
+
+                var dirMeta = getDirectionMeta(data.direction);
+                previewDirLabel.textContent = dirMeta.shortLabel;
+
+                var plate = getPlateSize();
+                var fit = checkPlateFit(res.totalW, res.totalH, plate, data.direction);
+                if (fit.status === 'overflow') {
+                    previewPlateAlert.className = 'plate-alert-banner danger no-print';
+                    previewPlateAlert.textContent = '⚠️ ' + fit.message;
+                } else if (fit.status === 'rotated') {
+                    previewPlateAlert.className = 'plate-alert-banner rotated no-print';
+                    previewPlateAlert.textContent = '↻ ' + fit.message;
+                } else {
+                    previewPlateAlert.className = 'plate-alert-banner hidden no-print';
+                    previewPlateAlert.textContent = '';
+                }
+            }
+
+            // Fire / Metraj Özetini Güncelle
+            function updateSummary() {
+                var plate = getPlateSize();
+                var plateAreaM2 = (plate.w * plate.h) / 10000;
+                var totalPcs = 0;
+                var netM2 = 0;
+                var grossM2 = 0;
+                var overflowCount = 0;
+                var rotatedCount = 0;
+
+                for (var i = 0; i < items.length; i++) {
+                    var item = items[i];
+                    var qty = Math.max(1, Number(item.qty) || 1);
+                    var sumW = item.widths.reduce(function (a, b) { return a + b; }, 0);
+                    var sumH = item.heights.reduce(function (a, b) { return a + b; }, 0);
+                    var cutW = parseNonNeg(item.leftTab, 0) + sumW + parseNonNeg(item.rightTab, 0);
+                    var cutH = parseNonNeg(item.topTab, 0) + sumH + parseNonNeg(item.bottomTab, 0);
+
+                    totalPcs += qty;
+                    netM2 += ((sumW * sumH) / 10000) * qty;
+                    grossM2 += ((cutW * cutH) / 10000) * qty;
+
+                    var fit = checkPlateFit(cutW, cutH, plate, item.direction || 'karisik');
+                    if (fit.status === 'overflow') overflowCount++;
+                    if (fit.status === 'rotated') rotatedCount++;
+                }
+
+                var wasteM2 = Math.max(0, grossM2 - netM2);
+                var wastePct = grossM2 > 0 ? (wasteM2 / grossM2) * 100 : 0;
+                var estPlates = plateAreaM2 > 0 ? Math.ceil(grossM2 / plateAreaM2) : 0;
+
+                statPcs.textContent = totalPcs + ' adet';
+                statTypes.textContent = items.length + ' şablon';
+                statNet.textContent = netM2.toFixed(2) + ' m²';
+                statGross.textContent = grossM2.toFixed(2) + ' m²';
+                statWaste.textContent = wasteM2.toFixed(2) + ' m²';
+                statWastePct.textContent = '%' + wastePct.toFixed(1) + ' fark';
+                statPlates.textContent = estPlates + ' plaka';
+                statPlateArea.textContent = 'Plaka: ' + plateAreaM2.toFixed(2) + ' m²';
+
+                if (overflowCount > 0) {
+                    summaryOverflowBar.classList.remove('hidden');
+                    summaryOverflowBar.textContent = '⚠️ Dikkat: Listede ' + overflowCount + ' şablon ' + fmtNum(plate.w) + '×' + fmtNum(plate.h) + ' cm plaka sınırını aşıyor!' + (rotatedCount > 0 ? ' (' + rotatedCount + ' şablon 90° çevirerek sığar)' : '');
+                } else {
+                    summaryOverflowBar.classList.add('hidden');
+                    summaryOverflowBar.textContent = '';
+                }
+            }
+
+            // Listeyi Ekrana Çiz
+            function render(scrollToId) {
+                cardsGrid.innerHTML = '';
+
+                var totalPcs = 0;
+                for (var t = 0; t < items.length; t++) {
+                    totalPcs += Number(items[t].qty) || 0;
+                }
+                summaryCount.textContent = String(items.length);
+                summaryPcs.textContent = String(totalPcs);
+                updateSummary();
+
+                if (items.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                var plate = getPlateSize();
+
+                for (var i = 0; i < items.length; i++) {
+                    var item = items[i];
+                    var itemDir = item.direction || 'karisik';
+                    var dirMeta = getDirectionMeta(itemDir);
+                    var res = buildKasetSVG(item);
+                    var fit = checkPlateFit(res.totalW, res.totalH, plate, itemDir);
+                    var card = document.createElement('article');
+                    card.id = 'card-' + item.id;
+                    card.className = 'kaset-card';
+
+                    var posHtml = item.pos
+                        ? '<span class="pos-badge">Poz: ' + escapeHtml(item.pos) + '</span>'
+                        : '';
+                    var dirBadgeHtml = '<span class="dir-badge no-print" title="' + escapeHtml(dirMeta.fullLabel) + '">' + escapeHtml(dirMeta.shortLabel) + '</span>';
+
+                    var fitBadgeHtml = '';
+                    var fitBannerHtml = '';
+                    if (fit.status === 'overflow') {
+                        fitBadgeHtml = '<span class="plate-badge danger no-print">' + escapeHtml(fit.badge || 'PLAKA AŞIMI!') + '</span>';
+                        fitBannerHtml = '<div class="plate-alert-banner danger no-print">⚠️ ' + escapeHtml(fit.message) + '</div>';
+                    } else if (fit.status === 'rotated') {
+                        fitBadgeHtml = '<span class="plate-badge rotated no-print">' + escapeHtml(fit.badge || '90° çevirerek sığar') + '</span>';
+                    }
+
+                    card.innerHTML =
+                        '<div class="card-head no-print">' +
+                            '<div class="card-meta">' +
+                                '<div class="card-title-row">' +
+                                    posHtml +
+                                    '<span class="card-title">' + escapeHtml(item.qty) + ' adet ' + escapeHtml(item.label) + '</span>' +
+                                    dirBadgeHtml +
+                                    fitBadgeHtml +
+                                '</div>' +
+                                '<span class="card-sub">Kesim: ' + fmtNum(res.totalW) + ' × ' + fmtNum(res.totalH) + ' cm</span>' +
+                            '</div>' +
+                            '<div class="card-actions">' +
+                                '<button type="button" data-action="edit" data-id="' + item.id + '" class="btn btn-soft-blue btn-sm">Düzenle</button>' +
+                                '<button type="button" data-action="duplicate" data-id="' + item.id + '" class="btn btn-light btn-sm">Çoğalt</button>' +
+                                '<button type="button" data-action="png" data-id="' + item.id + '" class="btn btn-dark btn-sm">PNG</button>' +
+                                '<button type="button" data-action="delete" data-id="' + item.id + '" class="btn btn-soft-red btn-sm">Sil</button>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="card-svg-wrap dot-grid">' +
+                            res.svg +
+                        '</div>' +
+                        fitBannerHtml;
+
+                    cardsGrid.appendChild(card);
+                }
+
+                if (scrollToId) {
+                    var target = document.getElementById('card-' + scrollToId);
+                    if (target && target.scrollIntoView) {
+                        setTimeout(function () {
+                            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 60);
+                    }
+                }
+            }
+
+            // Düzenleme Modu
+            function startEdit(id) {
+                var item = items.find(function (x) { return x.id === id; });
+                if (!item) return;
+
+                editIdInput.value = item.id;
+                labelInput.value = item.label;
+                qtyInput.value = String(item.qty);
+                posInput.value = item.pos || '';
+                directionInput.value = item.direction || 'karisik';
+                widthsInput.value = item.widths.join(', ');
+                heightsInput.value = item.heights.join(', ');
+                topTabInput.value = String(item.topTab);
+                bottomTabInput.value = String(item.bottomTab);
+                leftTabInput.value = String(item.leftTab);
+                rightTabInput.value = String(item.rightTab);
+
+                formHeading.textContent = 'Kaset Şablonunu Düzenle';
+                btnSubmit.textContent = 'Güncelle';
+                btnCancelEdit.classList.remove('hidden');
+                updatePreview();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            function cancelEdit() {
+                editIdInput.value = '';
+                formHeading.textContent = 'Yeni Kaset Şablonu Ekle';
+                btnSubmit.textContent = 'Listeye Ekle';
+                btnCancelEdit.classList.add('hidden');
+            }
+
+            // Listeye Ekle / Güncelle (type="button" - sıfır submit engeli)
+            function handleAddOrUpdate() {
+                var data = readFormData(true);
+                if (!data) {
+                    showToast('Lütfen geçerli yatay ve dikey ölçüler girin', '⚠️');
+                    return;
+                }
+
+                var editId = editIdInput.value.trim();
+                if (editId) {
+                    var idx = items.findIndex(function (x) { return x.id === editId; });
+                    if (idx !== -1) {
+                        data.id = editId;
+                        items[idx] = data;
+                        saveItems();
+                        cancelEdit();
+                        render(data.id);
+                        showToast('Şablon güncellendi');
+                        return;
+                    }
+                }
+
+                items.push(data);
+                saveItems();
+                render(data.id);
+                showToast('Şablon listeye eklendi');
+            }
+
+            // Tek Kart PNG İndir / Paylaş
+            function exportCardPng(id) {
+                var cardEl = document.getElementById('card-' + id);
+                if (!cardEl) return;
+                var svgWrap = cardEl.querySelector('.card-svg-wrap');
+                if (!svgWrap) return;
+
+                if (typeof window.html2canvas !== 'function') {
+                    showToast('PNG kütüphanesi yüklenemedi', '⚠️');
+                    return;
+                }
+
+                showToast('PNG hazırlanıyor...', '⏳');
+
+                window.html2canvas(svgWrap, {
+                    scale: 3,
+                    backgroundColor: '#f8fafc',
+                    useCORS: true,
+                    logging: false
+                }).then(function (canvas) {
+                    var fileName = 'kaset-sablon.png';
+                    if (navigator.canShare && canvas.toBlob) {
+                        canvas.toBlob(function (blob) {
+                            if (!blob) return;
+                            var file = new File([blob], fileName, { type: 'image/png' });
+                            if (navigator.canShare({ files: [file] })) {
+                                navigator.share({ files: [file], title: 'Kompozit Kaset Şablonu' })
+                                    .then(function () { showToast('PNG paylaşıma hazır'); })
+                                    .catch(function () {});
+                            } else {
+                                var link = document.createElement('a');
+                                link.download = fileName;
+                                link.href = canvas.toDataURL('image/png');
+                                link.click();
+                                showToast('PNG indirildi');
+                            }
+                        }, 'image/png');
+                    } else {
+                        var link = document.createElement('a');
+                        link.download = fileName;
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                        showToast('PNG indirildi');
+                    }
+                }).catch(function () {
+                    showToast('PNG oluşturulamadı', '❌');
+                });
+            }
+
+            // Event Listeners
+            var watchedInputs = [
+                labelInput, qtyInput, posInput, directionInput, widthsInput, heightsInput,
+                topTabInput, bottomTabInput, leftTabInput, rightTabInput
+            ];
+            for (var wi = 0; wi < watchedInputs.length; wi++) {
+                watchedInputs[wi].addEventListener('input', updatePreview);
+                watchedInputs[wi].addEventListener('change', updatePreview);
+            }
+
+            function handlePlateChange() {
+                savePlateSize();
+                updatePreview();
+                render();
+            }
+            plateWInput.addEventListener('input', handlePlateChange);
+            plateWInput.addEventListener('change', handlePlateChange);
+            plateHInput.addEventListener('input', handlePlateChange);
+            plateHInput.addEventListener('change', handlePlateChange);
+
+            btnSyncTabs.addEventListener('click', function () {
+                var val = topTabInput.value;
+                bottomTabInput.value = val;
+                leftTabInput.value = val;
+                rightTabInput.value = val;
+                updatePreview();
+                showToast('Tüm kenarlar ' + (val === '' ? '0' : val) + ' cm eşitlendi');
+            });
+
+            btnSubmit.addEventListener('click', handleAddOrUpdate);
+            btnCancelEdit.addEventListener('click', cancelEdit);
+
+            btnLoadExamples.addEventListener('click', function () {
+                loadExamples(true);
+            });
+            btnEmptyLoad.addEventListener('click', function () {
+                loadExamples(true);
+            });
+
+            btnClearAll.addEventListener('click', function () {
+                if (items.length === 0) return;
+                if (window.confirm('Tüm kayıtlı şablonlar silinsin mi?')) {
+                    items = [];
+                    cancelEdit();
+                    saveItems();
+                    render();
+                    showToast('Tüm şablonlar temizlendi', '🗑️');
+                }
+            });
+
+            cardsGrid.addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                var action = btn.getAttribute('data-action');
+                var id = btn.getAttribute('data-id');
+
+                if (action === 'edit') {
+                    startEdit(id);
+                } else if (action === 'duplicate') {
+                    var orig = items.find(function (x) { return x.id === id; });
+                    if (!orig) return;
+                    var copy = JSON.parse(JSON.stringify(orig));
+                    copy.id = generateId();
+                    items.push(copy);
+                    saveItems();
+                    render(copy.id);
+                    showToast('Şablon çoğaltıldı');
+                } else if (action === 'png') {
+                    exportCardPng(id);
+                } else if (action === 'delete') {
+                    items = items.filter(function (x) { return x.id !== id; });
+                    if (editIdInput.value === id) cancelEdit();
+                    saveItems();
+                    render();
+                    showToast('Şablon silindi', '🗑️');
+                }
+            });
+
+            // PDF İNDİR (A4 Dikey: Yatay 2 x Dikey 3 = 6 Şablon, Başlıksız Sade)
+            btnPdf.addEventListener('click', async function () {
+                if (items.length === 0) {
+                    showToast('PDF için önce en az 1 şablon ekleyin', '⚠️');
+                    return;
+                }
+
+                if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
+                    showToast('Yazdırma ekranı açılıyor...', '🖨️');
+                    window.print();
+                    return;
+                }
+
+                btnPdf.disabled = true;
+                btnPdfLabel.textContent = 'Hazırlanıyor...';
+                showToast('A4 PDF (sayfa başı 6 şablon) oluşturuluyor...', '⏳');
+
+                var offscreen = document.createElement('div');
+                offscreen.style.position = 'fixed';
+                offscreen.style.left = '0';
+                offscreen.style.top = '0';
+                offscreen.style.zIndex = '-9999';
+                offscreen.style.pointerEvents = 'none';
+                offscreen.style.background = '#ffffff';
+                document.body.appendChild(offscreen);
+
+                try {
+                    var jsPDF = window.jspdf.jsPDF;
+                    var pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+                    var perPage = 6;
+                    var totalPages = Math.ceil(items.length / perPage);
+
+                    for (var p = 0; p < totalPages; p++) {
+                        var sheet = document.createElement('div');
+                        sheet.className = 'pdf-sheet';
+
+                        var pageItems = items.slice(p * perPage, (p + 1) * perPage);
+                        for (var k = 0; k < perPage; k++) {
+                            var cell = document.createElement('div');
+                            cell.className = 'pdf-cell';
+                            if (pageItems[k]) {
+                                cell.innerHTML = buildKasetSVG(pageItems[k]).svg;
+                            }
+                            sheet.appendChild(cell);
+                        }
+
+                        offscreen.innerHTML = '';
+                        offscreen.appendChild(sheet);
+
+                        var pdfSvgs = sheet.querySelectorAll('svg');
+                        for (var si = 0; si < pdfSvgs.length; si++) {
+                            pdfSvgs[si].setAttribute('width', '355');
+                            pdfSvgs[si].setAttribute('height', '340');
+                            pdfSvgs[si].style.width = '355px';
+                            pdfSvgs[si].style.height = '340px';
+                        }
+
+                        await new Promise(function (resolve) { setTimeout(resolve, 60); });
+
+                        var canvas = await window.html2canvas(sheet, {
+                            scale: 2,
+                            width: 794,
+                            height: 1123,
+                            backgroundColor: '#ffffff',
+                            useCORS: true,
+                            logging: false
+                        });
+
+                        var imgData = canvas.toDataURL('image/jpeg', 0.96);
+                        if (p > 0) pdf.addPage();
+                        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+                    }
+
+                    // Son Sayfa: Renk Bazlı Kesim, Fire ve Plaka Özeti
+                    var plate = getPlateSize();
+                    var plateAreaM2 = (plate.w * plate.h) / 10000;
+                    var colorMap = {};
+                    var colorOrder = [];
+                    var grandQty = 0;
+                    var grandNet = 0;
+                    var grandGross = 0;
+                    var grandPlates = 0;
+
+                    for (var ci = 0; ci < items.length; ci++) {
+                        var it = items[ci];
+                        var rawLabel = (it.label || 'Belirtilmemiş').trim() || 'Belirtilmemiş';
+                        var key = rawLabel.toLocaleLowerCase('tr-TR');
+                        if (!colorMap[key]) {
+                            colorMap[key] = { label: rawLabel, qty: 0, netM2: 0, grossM2: 0 };
+                            colorOrder.push(key);
+                        }
+                        var itQty = Math.max(1, Number(it.qty) || 1);
+                        var itSumW = it.widths.reduce(function (a, b) { return a + b; }, 0);
+                        var itSumH = it.heights.reduce(function (a, b) { return a + b; }, 0);
+                        var itCutW = parseNonNeg(it.leftTab, 0) + itSumW + parseNonNeg(it.rightTab, 0);
+                        var itCutH = parseNonNeg(it.topTab, 0) + itSumH + parseNonNeg(it.bottomTab, 0);
+
+                        colorMap[key].qty += itQty;
+                        colorMap[key].netM2 += ((itSumW * itSumH) / 10000) * itQty;
+                        colorMap[key].grossM2 += ((itCutW * itCutH) / 10000) * itQty;
+                    }
+
+                    var rowsHtml = '';
+                    for (var rk = 0; rk < colorOrder.length; rk++) {
+                        var cData = colorMap[colorOrder[rk]];
+                        var cWaste = Math.max(0, cData.grossM2 - cData.netM2);
+                        var cWastePct = cData.grossM2 > 0 ? (cWaste / cData.grossM2) * 100 : 0;
+                        var cPlates = plateAreaM2 > 0 ? Math.ceil(cData.grossM2 / plateAreaM2) : 0;
+
+                        grandQty += cData.qty;
+                        grandNet += cData.netM2;
+                        grandGross += cData.grossM2;
+                        grandPlates += cPlates;
+
+                        rowsHtml +=
+                            '<tr>' +
+                                '<td><strong>' + escapeHtml(cData.label) + '</strong></td>' +
+                                '<td class="num">' + cData.qty + ' adet</td>' +
+                                '<td class="num">' + cData.netM2.toFixed(2) + ' m²</td>' +
+                                '<td class="num">' + cData.grossM2.toFixed(2) + ' m²</td>' +
+                                '<td class="num">' + cWaste.toFixed(2) + ' m² (%' + cWastePct.toFixed(1) + ')</td>' +
+                                '<td class="num"><strong>' + cPlates + ' plaka</strong></td>' +
+                            '</tr>';
+                    }
+
+                    var grandWaste = Math.max(0, grandGross - grandNet);
+                    var grandWastePct = grandGross > 0 ? (grandWaste / grandGross) * 100 : 0;
+
+                    var summarySheet = document.createElement('div');
+                    summarySheet.className = 'pdf-summary-sheet';
+                    summarySheet.innerHTML =
+                        '<h2>Renk Bazlı Kesim, Fire ve Plaka Özeti</h2>' +
+                        '<p class="pdf-sum-sub">Plaka Ebatı: <strong>' + fmtNum(plate.w) + ' × ' + fmtNum(plate.h) + ' cm</strong> (' + plateAreaM2.toFixed(2) + ' m² / plaka)</p>' +
+                        '<table class="pdf-sum-table">' +
+                            '<thead>' +
+                                '<tr>' +
+                                    '<th>Renk / Etiket</th>' +
+                                    '<th class="num">Adet</th>' +
+                                    '<th class="num">Net Alan</th>' +
+                                    '<th class="num">Brüt Kesim</th>' +
+                                    '<th class="num">Büküm / Fire</th>' +
+                                    '<th class="num">Tahmini Plaka</th>' +
+                                '</tr>' +
+                            '</thead>' +
+                            '<tbody>' +
+                                rowsHtml +
+                                '<tr class="total-row">' +
+                                    '<td>GENEL TOPLAM</td>' +
+                                    '<td class="num">' + grandQty + ' adet</td>' +
+                                    '<td class="num">' + grandNet.toFixed(2) + ' m²</td>' +
+                                    '<td class="num">' + grandGross.toFixed(2) + ' m²</td>' +
+                                    '<td class="num">' + grandWaste.toFixed(2) + ' m² (%' + grandWastePct.toFixed(1) + ')</td>' +
+                                    '<td class="num">' + grandPlates + ' plaka</td>' +
+                                '</tr>' +
+                            '</tbody>' +
+                        '</table>';
+
+                    offscreen.innerHTML = '';
+                    offscreen.appendChild(summarySheet);
+
+                    await new Promise(function (resolve) { setTimeout(resolve, 60); });
+
+                    var sumCanvas = await window.html2canvas(summarySheet, {
+                        scale: 2,
+                        width: 794,
+                        height: 1123,
+                        backgroundColor: '#ffffff',
+                        useCORS: true,
+                        logging: false
+                    });
+
+                    var sumImgData = sumCanvas.toDataURL('image/jpeg', 0.96);
+                    pdf.addPage();
+                    pdf.addImage(sumImgData, 'JPEG', 0, 0, 210, 297);
+
+                    var fileName = 'kompozit-sablonlar.pdf';
+                    if (navigator.canShare) {
+                        var pdfBlob = pdf.output('blob');
+                        var pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+                        if (navigator.canShare({ files: [pdfFile] })) {
+                            await navigator.share({
+                                files: [pdfFile],
+                                title: 'Kompozit Kaset Şablonları'
+                            });
+                            showToast('PDF paylaşıma hazır');
+                            return;
+                        }
+                    }
+
+                    pdf.save(fileName);
+                    showToast((totalPages + 1) + ' sayfalık PDF indirildi');
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    showToast('PDF oluşturulamadı, yazdırma açılıyor...', '⚠️');
+                    window.print();
+                } finally {
+                    if (offscreen.parentNode) offscreen.parentNode.removeChild(offscreen);
+                    btnPdf.disabled = false;
+                    btnPdfLabel.textContent = 'PDF İndir (2×3)';
+                }
+            });
+
+            // Başlangıç
+            loadPlateSize();
+            updatePreview();
+            if (!loadItems()) {
+                loadExamples(false);
+            } else {
+                render();
+            }
+        });
+    </script>
+</body>
+</html>
